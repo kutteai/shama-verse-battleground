@@ -9,7 +9,7 @@ export interface AdminFreestyleUser {
 }
 
 export interface AdminFreestyleVideo {
-  id: number
+  id: string
   title: string
   user: AdminFreestyleUser
   views_count: number
@@ -42,4 +42,21 @@ export function getFreestyles(params: {
   return apiRequest<PaginatedResponse<AdminFreestyleVideo>>(
     `/api/v1/challenge/admin/freestyles/?${query.toString()}`
   )
+}
+
+export interface DeletedVideo {
+  id: string
+  title: string
+  video_type: number
+  owner_id: number
+  challenge_id: string | null
+}
+
+// Permanently deletes any video (performance or challenge) with its likes,
+// views, comments, votes and reports. Logged to the moderation log.
+export function deleteVideo(videoId: string, reason?: string): Promise<DeletedVideo> {
+  return apiRequest<DeletedVideo>(`/api/v1/challenge/admin/videos/${videoId}/`, {
+    method: "DELETE",
+    body: JSON.stringify({ reason: reason ?? "" }),
+  })
 }

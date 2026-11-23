@@ -4,6 +4,7 @@ import { Heart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { TopLikedVideo } from "@/lib/likesAdminApi";
+import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
 
 interface TopLikedContentProps {
   videos: TopLikedVideo[];
@@ -45,6 +46,7 @@ const TopLikedContent = ({ videos }: TopLikedContentProps) => {
                   <p className="text-sm font-medium">{video.views_count.toLocaleString()}</p>
                 </div>
                 {video.user.talent && <Badge variant="outline">{video.user.talent}</Badge>}
+                <DeleteVideoButton videoId={video.id} title={video.title} display="icon" />
               </div>
             ))}
           </div>

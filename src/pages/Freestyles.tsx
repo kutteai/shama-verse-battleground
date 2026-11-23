@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import NotAvailablePanel from "@/components/shared/NotAvailablePanel";
+import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
 import {
   Dialog,
   DialogContent,
@@ -130,9 +130,12 @@ const VideoCard = ({
           <Calendar size={14} className="mr-1" />
           {formatDate(video.created_at)}
         </div>
-        <Button variant="ghost" size="sm" onClick={onViewDetails}>
-          Details
-        </Button>
+        <div className="flex items-center gap-1">
+          <DeleteVideoButton videoId={video.id} title={video.title} />
+          <Button variant="ghost" size="sm" onClick={onViewDetails}>
+            Details
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );
@@ -260,6 +263,7 @@ const Freestyles = () => {
                             <div className="text-sm text-muted-foreground">by {item.user.username}</div>
                             <div className="text-sm">{item.views_count.toLocaleString()} views</div>
                           </div>
+                          <DeleteVideoButton videoId={item.id} title={item.title} display="icon" />
                         </div>
                       ))}
                     </div>
@@ -357,12 +361,16 @@ const Freestyles = () => {
                 ))}
               </div>
 
-              {/* Coming soon: no moderation status/feature flag or delete endpoint exists for
-                  performance videos yet — admin actions here are read-only until that ships. */}
-              <NotAvailablePanel
-                feature="Administrative Actions"
-                reason="Feature/suspend/delete actions for performance videos are not implemented in the backend yet."
-              />
+              <div className="flex justify-end border-t pt-3">
+                <DeleteVideoButton
+                  videoId={selectedVideo.id}
+                  title={selectedVideo.title}
+                  onDeleted={() => {
+                    setDetailsOpen(false);
+                    setSelectedVideo(null);
+                  }}
+                />
+              </div>
             </div>
           )}
         </DialogContent>

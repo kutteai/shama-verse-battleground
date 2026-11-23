@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import NotAvailablePanel from "@/components/shared/NotAvailablePanel";
+import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
 import { Search, Flag, AlertOctagon, FileWarning, User, MessageSquare, Music, Play } from "lucide-react";
 import { toast } from "sonner";
 
@@ -310,18 +311,27 @@ const Reports = () => {
                               {formatDate(report.created_at)}
                             </TableCell>
                             <TableCell>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedReport(report);
-                                  setActionStatus(String(report.status));
-                                  setAdminNotes(report.admin_notes);
-                                  setReportDetailsOpen(true);
-                                }}
-                              >
-                                Review
-                              </Button>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedReport(report);
+                                    setActionStatus(String(report.status));
+                                    setAdminNotes(report.admin_notes);
+                                    setReportDetailsOpen(true);
+                                  }}
+                                >
+                                  Review
+                                </Button>
+                                {report.report_type === "video" && (
+                                  <DeleteVideoButton
+                                    videoId={report.target_id}
+                                    title={report.target_label}
+                                    display="icon"
+                                  />
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))
@@ -476,7 +486,20 @@ const Reports = () => {
                 />
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:gap-0">
+              {selectedReport.report_type === "video" && (
+                <div className="sm:mr-auto">
+                  <DeleteVideoButton
+                    videoId={selectedReport.target_id}
+                    title={selectedReport.target_label}
+                    onDeleted={() => {
+                      setReportDetailsOpen(false);
+                      setActionStatus("");
+                      setAdminNotes("");
+                    }}
+                  />
+                </div>
+              )}
               <Button variant="outline" onClick={() => setReportDetailsOpen(false)}>Cancel</Button>
               <Button
                 disabled={!actionStatus || actionMutation.isPending}

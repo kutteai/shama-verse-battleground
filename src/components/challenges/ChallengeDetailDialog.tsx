@@ -15,6 +15,7 @@ import { Eye, Heart, Share2, Bookmark, MessageSquare, Trophy, Play, Music } from
 import { getChallengeDetail, type AdminChallengeVideo, type AdminChallengeUser } from "@/lib/challengesAdminApi";
 import { queryKeys } from "@/lib/queryKeys";
 import { CHALLENGE_STATUS } from "@/lib/challengesAdminApi";
+import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
 
 interface ChallengeDetailDialogProps {
   challengeId: string | null
@@ -41,6 +42,15 @@ const VideoPlayer = ({ video, player }: { video: AdminChallengeVideo | null; pla
           <AvatarFallback>{player.username.charAt(0).toUpperCase()}</AvatarFallback>
         </Avatar>
         <span className="font-medium text-sm">@{player.username}</span>
+        {video && (
+          <div className="ml-auto">
+            <DeleteVideoButton
+              videoId={video.id}
+              title={`@${player.username}'s challenge video`}
+              isChallengeVideo
+            />
+          </div>
+        )}
       </div>
 
       <div className="relative aspect-video rounded-md overflow-hidden bg-black">
