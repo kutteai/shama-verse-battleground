@@ -63,12 +63,18 @@ import {
   endEvent,
   type CategoryPrize,
   type CompetitionCategory,
+  type AreaPoint,
+  type AreaShape,
   type CompetitionPlace,
   type LocationChallengeEvent,
   type LocationChallengeEventPayload,
 } from "@/lib/locationChallengesAdminApi";
 import { queryKeys } from "@/lib/queryKeys";
 import GeofencePicker, { GeofencePreview } from "@/components/location/GeofencePicker";
+import AreaShapePicker, {
+  AreaShapePreview,
+  isShapeComplete,
+} from "@/components/location/AreaShapePicker";
 import { EMPTY_GEOFENCE, formatRadius, type Geofence } from "@/components/location/geofence";
 import EventBrandingFields, { type EventBranding } from "@/components/location/EventBrandingFields";
 import InstructionsEditor, { type InstructionDraft } from "@/components/location/InstructionsEditor";
@@ -122,8 +128,17 @@ const EMPTY_FORM = {
   instructions: [] as InstructionDraft[],
   rules: "",
   places: [] as CompetitionPlace[],
+  areaShape: "places" as AreaShape,
+  areaPoints: [] as AreaPoint[],
   competition: EMPTY_COMPETITION_DETAILS as CompetitionDetails,
 };
+
+const AREA_SHAPES: { value: AreaShape; label: string; hint: string }[] = [
+  { value: "places", label: "Places", hint: "Search places (e.g. islands, cities); the area is their combined bounds." },
+  { value: "circle", label: "Circle", hint: "A center point and a radius." },
+  { value: "rectangle", label: "Square / rectangle", hint: "Click two opposite corners on the map." },
+  { value: "polygon", label: "Custom shape", hint: "Click each corner on the map to draw any shape." },
+];
 
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
@@ -314,6 +329,8 @@ const LocationChallenges = () => {
         .map((i) => ({ key: i.id, text: i.text, iconUrl: i.icon_url ?? "" })),
       rules: ev.rules ?? "",
       places: ev.places ?? [],
+      areaShape: ev.area_shape ?? "places",
+      areaPoints: ev.area_points ?? [],
       competition: {
         titleShort: ev.title_short ?? "",
         locationsText: ev.locations_text ?? "",
@@ -335,8 +352,29 @@ const LocationChallenges = () => {
       toast.error("Title is required.");
       return;
     }
-    if (form.places.length === 0) {
+    const { areaShape } = form;
+    if (areaShape === "places" && form.places.length === 0) {
       toast.error("Add at least one place to the competition area.");
+      return;
+    }
+    if (areaShape === "circle" && (form.geofence.latitude == null || form.geofence.longitude == null)) {
+      toast.error("Place the circle's center: search an address, click the map, or type coordinates.");
+      return;
+    }
+    if ((areaShape === "rectangle" || areaShape === "polygon") && !isShapeComplete(areaShape, form.areaPoints)) {
+      toast.error(
+        areaShape === "rectangle"
+          ? "Draw the rectangle: click two opposite corners on the map."
+          : "Draw the shape: click at least 3 corners on the map."
+      );
+      return;
+    }
+    const areaLabel =
+      form.location.trim() ||
+      (areaShape === "places" ? form.places[0]?.name : "") ||
+      (areaShape === "circle" ? form.geofence.address.trim() : "");
+    if (!areaLabel) {
+      toast.error("Enter a location label for the area, e.g. St. Thomas.");
       return;
     }
     const { competition } = form;
@@ -392,24 +430,23 @@ const LocationChallenges = () => {
       toast.error("Theme color must be a 6-digit hex color like #2563EB.");
       return;
     }
-    if (geofence.enabled && (geofence.latitude == null || geofence.longitude == null)) {
-      toast.error("Place the geofence center: search an address, click the map, or type coordinates.");
-      return;
-    }
+    const isCircle = areaShape === "circle";
 
     const payload: LocationChallengeEventPayload = {
-      // Blank uses the first place's name.
-      location: form.location.trim() || form.places[0].name,
+      // Blank uses the first place's name (or the circle's address).
+      location: areaLabel.slice(0, 150),
       tag: form.tag.trim() || undefined,
       title: form.title.trim(),
       description: form.description.trim() || undefined,
       starts_at: startsAtIso,
       ends_at: endsAtIso,
-      // Turning the geofence off sends nulls, which removes it on edit.
-      address: geofence.enabled ? geofence.address.trim() || null : null,
-      center_latitude: geofence.enabled ? geofence.latitude : null,
-      center_longitude: geofence.enabled ? geofence.longitude : null,
-      radius_meters: geofence.enabled ? geofence.radiusMeters : null,
+      // The area: only the chosen shape's values are sent; the others are cleared.
+      area_shape: areaShape,
+      area_points: areaShape === "rectangle" || areaShape === "polygon" ? form.areaPoints : null,
+      address: isCircle ? geofence.address.trim() || null : null,
+      center_latitude: isCircle ? geofence.latitude : null,
+      center_longitude: isCircle ? geofence.longitude : null,
+      radius_meters: isCircle ? geofence.radiusMeters : null,
       // Empty values send null, which clears them on edit.
       theme_color: branding.themeColor || null,
       icon_url: branding.iconUrl || null,
@@ -423,7 +460,7 @@ const LocationChallenges = () => {
       sponsor_icon_url: competition.sponsorIconUrl,
       badge_name: competition.badgeName.trim(),
       badge_icon_url: competition.badgeIconUrl,
-      places: form.places,
+      places: areaShape === "places" ? form.places : [],
       category_prizes: categoryPrizes,
       // Sent as one ordered list; it replaces the event's existing instructions.
       instructions: instructions.map((i, index) => ({
@@ -612,12 +649,21 @@ const LocationChallenges = () => {
                               {ev.tag}
                             </Badge>
                           )}
-                          {hasGeofence(ev) && (
+                          {(ev.area_shape ?? "places") !== "places" ? (
+                            <Badge variant="secondary" className="ml-2 text-xs" title={ev.address ?? undefined}>
+                              <MapPin className="h-3 w-3 mr-1" />
+                              {ev.area_shape === "circle"
+                                ? formatRadius(Number(ev.radius_meters))
+                                : ev.area_shape === "rectangle"
+                                ? "Rectangle"
+                                : "Custom shape"}
+                            </Badge>
+                          ) : hasGeofence(ev) ? (
                             <Badge variant="secondary" className="ml-2 text-xs" title={ev.address ?? undefined}>
                               <MapPin className="h-3 w-3 mr-1" />
                               {formatRadius(Number(ev.radius_meters))}
                             </Badge>
-                          )}
+                          ) : null}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                           {formatDateTime(ev.starts_at)} &rarr; {formatDateTime(ev.ends_at)}
@@ -717,30 +763,86 @@ const LocationChallenges = () => {
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
               />
             </div>
-            <CompetitionPlacesPicker
-              value={form.places}
-              onChange={(places) => setForm((f) => ({ ...f, places }))}
-            />
+            <div className="space-y-3 rounded-md border p-3">
+              <div>
+                <Label>Competition area</Label>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Artists whose phone is inside this area can join.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Area shape">
+                {AREA_SHAPES.map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={form.areaShape === option.value}
+                    variant={form.areaShape === option.value ? "default" : "outline"}
+                    size="sm"
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        areaShape: option.value,
+                        // Switching between rectangle and polygon starts a fresh drawing.
+                        areaPoints: option.value === f.areaShape ? f.areaPoints : [],
+                        geofence: option.value === "circle" ? { ...f.geofence, enabled: true } : f.geofence,
+                      }))
+                    }
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {AREA_SHAPES.find((o) => o.value === form.areaShape)?.hint}
+              </p>
+              {form.areaShape === "places" && (
+                <CompetitionPlacesPicker
+                  value={form.places}
+                  onChange={(places) => setForm((f) => ({ ...f, places }))}
+                />
+              )}
+              {form.areaShape === "circle" && (
+                <GeofencePicker
+                  required
+                  value={{ ...form.geofence, enabled: true }}
+                  onChange={(geofence) => setForm((f) => ({ ...f, geofence }))}
+                  onPlaceName={(name) =>
+                    setForm((f) => (f.location.trim() ? f : { ...f, location: name }))
+                  }
+                />
+              )}
+              {(form.areaShape === "rectangle" || form.areaShape === "polygon") && (
+                <AreaShapePicker
+                  key={form.areaShape}
+                  shape={form.areaShape}
+                  points={form.areaPoints}
+                  onChange={(areaPoints) => setForm((f) => ({ ...f, areaPoints }))}
+                  onPlaceName={(name) =>
+                    setForm((f) => (f.location.trim() ? f : { ...f, location: name }))
+                  }
+                />
+              )}
+            </div>
             <CompetitionFields
               value={form.competition}
               onChange={(competition) => setForm((f) => ({ ...f, competition }))}
             />
             <div className="space-y-2">
-              <Label htmlFor="event-location">Location label (optional)</Label>
+              <Label htmlFor="event-location">
+                Location label{form.areaShape === "places" ? " (optional)" : ""}
+              </Label>
               <Input
                 id="event-location"
-                placeholder="Defaults to the first place, e.g. U.S. Virgin Islands"
+                placeholder={
+                  form.areaShape === "places"
+                    ? "Defaults to the first place, e.g. U.S. Virgin Islands"
+                    : "Name of the area shown in the app, e.g. St. Thomas"
+                }
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
               />
             </div>
-            <GeofencePicker
-              value={form.geofence}
-              onChange={(geofence) => setForm((f) => ({ ...f, geofence }))}
-              onPlaceName={(name) =>
-                setForm((f) => (f.location.trim() ? f : { ...f, location: name }))
-              }
-            />
             <div className="space-y-2">
               <Label htmlFor="event-tag">Tag (optional)</Label>
               <Input
@@ -956,7 +1058,22 @@ const LocationChallenges = () => {
                 </div>
               </div>
 
-              {(detailQuery.data.event.places ?? []).length > 0 && (
+              {(detailQuery.data.event.area_shape === "rectangle" ||
+                detailQuery.data.event.area_shape === "polygon") &&
+                (detailQuery.data.event.area_points ?? []).length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Area · {detailQuery.data.event.area_shape === "rectangle" ? "Rectangle" : "Custom shape"}
+                    </p>
+                    <AreaShapePreview
+                      shape={detailQuery.data.event.area_shape}
+                      points={detailQuery.data.event.area_points ?? []}
+                    />
+                  </div>
+                )}
+
+              {(detailQuery.data.event.area_shape ?? "places") === "places" &&
+                (detailQuery.data.event.places ?? []).length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Area · {detailQuery.data.event.places.map((p) => p.name).join(", ")}
@@ -965,7 +1082,8 @@ const LocationChallenges = () => {
                 </div>
               )}
 
-              {hasGeofence(detailQuery.data.event) && (
+              {["places", "circle", undefined].includes(detailQuery.data.event.area_shape) &&
+                hasGeofence(detailQuery.data.event) && (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Geofence · {formatRadius(Number(detailQuery.data.event.radius_meters))} radius

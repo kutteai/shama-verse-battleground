@@ -77,9 +77,11 @@ interface GeofencePickerProps {
   onChange: (value: Geofence) => void;
   /** Called with a short place name (e.g. "Boston, United States") when an address is picked. */
   onPlaceName?: (name: string) => void;
+  /** The circle is the competition area itself: always on, no toggle. */
+  required?: boolean;
 }
 
-const GeofencePicker = ({ value, onChange, onPlaceName }: GeofencePickerProps) => {
+const GeofencePicker = ({ value, onChange, onPlaceName, required = false }: GeofencePickerProps) => {
   const [query, setQuery] = useState(value.address);
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -169,6 +171,7 @@ const GeofencePicker = ({ value, onChange, onPlaceName }: GeofencePickerProps) =
 
   return (
     <div className="space-y-3 rounded-md border p-3">
+      {!required && (
       <div className="flex items-center justify-between gap-4">
         <div>
           <Label htmlFor="geofence-enabled" className="flex items-center gap-1.5">
@@ -185,8 +188,9 @@ const GeofencePicker = ({ value, onChange, onPlaceName }: GeofencePickerProps) =
           onCheckedChange={(enabled) => update({ enabled })}
         />
       </div>
+      )}
 
-      {value.enabled && (
+      {(required || value.enabled) && (
         <>
           <div className="space-y-2">
             <Label htmlFor="geofence-address">Address</Label>

@@ -39,6 +39,14 @@ export interface Money {
   display: string
 }
 
+/** places = Google Places search (default), or a shape drawn on the map. */
+export type AreaShape = "places" | "circle" | "rectangle" | "polygon"
+
+export interface AreaPoint {
+  lat: number
+  lng: number
+}
+
 export interface LocationChallengeEvent {
   id: string
   location: string
@@ -47,6 +55,9 @@ export interface LocationChallengeEvent {
   center_latitude: number | null
   center_longitude: number | null
   radius_meters: number | null
+  /** How the area is defined; circle uses center/radius, rectangle and polygon use area_points. */
+  area_shape: AreaShape
+  area_points: AreaPoint[] | null
   /** Branding: hex color like "#2563EB", and S3 URLs from uploadEventImage(). */
   theme_color: string | null
   icon_url: string | null
@@ -127,6 +138,9 @@ export interface LocationChallengeEventPayload {
   center_latitude?: number | null
   center_longitude?: number | null
   radius_meters?: number | null
+  area_shape?: AreaShape
+  /** rectangle: two opposite corners; polygon: corners in order (3+). null otherwise. */
+  area_points?: AreaPoint[] | null
   theme_color?: string | null
   icon_url?: string | null
   image_url?: string | null
