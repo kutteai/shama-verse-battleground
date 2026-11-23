@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -496,7 +497,9 @@ const LocationChallenges = () => {
   };
 
   const saving = createMutation.isPending || updateMutation.isPending;
-  const sortedLedger = [...(detailQuery.data?.ledger_entries ?? [])].sort((a, b) => b.points - a.points);
+  const sortedLedger = [...(detailQuery.data?.ledger_entries ?? [])].sort(
+    (a, b) => b.points - a.points || b.wins - a.wins
+  );
 
   return (
     <DashboardLayout>
@@ -505,7 +508,7 @@ const LocationChallenges = () => {
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Location Challenges</h1>
             <p className="text-muted-foreground">
-              Create time-boxed location events and track each event's win/loss leaderboard.
+              Create time-boxed location events and track each event's leaderboard (points = total votes received).
             </p>
           </div>
           <Button onClick={openCreateDialog}>
@@ -950,8 +953,13 @@ const LocationChallenges = () => {
               {detailQuery.data?.event.title ?? "Event Detail"}
               {detailQuery.data && renderStatusBadge(detailQuery.data.event)}
             </DialogTitle>
-            {detailQuery.data?.event.description && (
-              <DialogDescription>{detailQuery.data.event.description}</DialogDescription>
+            {detailQuery.data && (
+              <DialogDescription>
+                {formatDateTime(detailQuery.data.event.starts_at)} &rarr; {formatDateTime(detailQuery.data.event.ends_at)}
+                {" · "}
+                {detailQuery.data.event.participants_count ?? 0} joined
+                {" · "}Points are total votes received
+              </DialogDescription>
             )}
           </DialogHeader>
 
@@ -963,206 +971,38 @@ const LocationChallenges = () => {
           )}
 
           {detailQuery.data && (
-            <div className="space-y-6">
-              {detailQuery.data.event.banner_url && (
-                <img
-                  src={detailQuery.data.event.banner_url}
-                  alt="Banner"
-                  className="h-36 w-full rounded-md border object-cover"
-                />
-              )}
-              {detailQuery.data.event.image_url && (
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Cover image
-                  </p>
-                  <img
-                    src={detailQuery.data.event.image_url}
-                    alt="Cover"
-                    className="h-32 w-48 rounded-md border object-cover"
-                  />
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                <span>Location: <strong className="text-foreground">{detailQuery.data.event.location}</strong></span>
-                {detailQuery.data.event.tag && (
-                  <>
-                    <span>·</span>
-                    <span>Tag: <strong className="text-foreground font-mono">{detailQuery.data.event.tag}</strong></span>
-                  </>
-                )}
-                {detailQuery.data.event.theme_color && (
-                  <>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      Color:
-                      <span
-                        className="inline-block h-3 w-3 rounded-full border"
-                        style={{ backgroundColor: detailQuery.data.event.theme_color }}
-                      />
-                      <strong className="text-foreground font-mono">{detailQuery.data.event.theme_color}</strong>
-                    </span>
-                  </>
-                )}
-                <span>·</span>
-                <span>
-                  Window: <strong className="text-foreground">
-                    {formatDateTime(detailQuery.data.event.starts_at)} &rarr; {formatDateTime(detailQuery.data.event.ends_at)}
-                  </strong>
-                </span>
-                {detailQuery.data.event.ended_at && (
-                  <>
-                    <span>·</span>
-                    <span>Ended: <strong className="text-foreground">{formatDateTime(detailQuery.data.event.ended_at)}</strong></span>
-                  </>
-                )}
-                {detailQuery.data.event.created_by_username && (
-                  <>
-                    <span>·</span>
-                    <span>Created by: <strong className="text-foreground">@{detailQuery.data.event.created_by_username}</strong></span>
-                  </>
-                )}
-              </div>
+            <Tabs defaultValue="leaderboard">
+              <TabsList>
+                <TabsTrigger value="leaderboard">Leaderboard</TabsTrigger>
+                <TabsTrigger value="details">Details</TabsTrigger>
+              </TabsList>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Prizes · {detailQuery.data.event.total_prize?.display}
-                  </p>
-                  {(detailQuery.data.event.category_prizes ?? []).map((p) => (
-                    <p key={p.category}>
-                      {p.category}: <strong>${p.amount.toLocaleString()}</strong>
-                    </p>
-                  ))}
-                  <p className="text-muted-foreground">
-                    {detailQuery.data.event.participants_count ?? 0} artist(s) joined
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  {detailQuery.data.event.sponsor_name && (
-                    <div className="flex items-center gap-2">
-                      {detailQuery.data.event.sponsor_icon_url && (
-                        <img src={detailQuery.data.event.sponsor_icon_url} alt="" className="h-8 w-8 rounded-md border object-cover" />
-                      )}
-                      <span>Sponsor: <strong>{detailQuery.data.event.sponsor_name}</strong></span>
-                    </div>
-                  )}
-                  {detailQuery.data.event.badge_name && (
-                    <div className="flex items-center gap-2">
-                      {detailQuery.data.event.badge_icon_url && (
-                        <img src={detailQuery.data.event.badge_icon_url} alt="" className="h-8 w-8 rounded-md border object-cover" />
-                      )}
-                      <span>Badge: <strong>{detailQuery.data.event.badge_name}</strong></span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {(detailQuery.data.event.area_shape === "rectangle" ||
-                detailQuery.data.event.area_shape === "polygon") &&
-                (detailQuery.data.event.area_points ?? []).length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Area · {detailQuery.data.event.area_shape === "rectangle" ? "Rectangle" : "Custom shape"}
-                    </p>
-                    <AreaShapePreview
-                      shape={detailQuery.data.event.area_shape}
-                      points={detailQuery.data.event.area_points ?? []}
-                    />
-                  </div>
-                )}
-
-              {(detailQuery.data.event.area_shape ?? "places") === "places" &&
-                (detailQuery.data.event.places ?? []).length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Area · {detailQuery.data.event.places.map((p) => p.name).join(", ")}
-                  </p>
-                  <CompetitionPlacesPreview places={detailQuery.data.event.places} />
-                </div>
-              )}
-
-              {["places", "circle", undefined].includes(detailQuery.data.event.area_shape) &&
-                hasGeofence(detailQuery.data.event) && (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Geofence · {formatRadius(Number(detailQuery.data.event.radius_meters))} radius
-                  </p>
-                  {detailQuery.data.event.address && (
-                    <p className="text-sm">{detailQuery.data.event.address}</p>
-                  )}
-                  <GeofencePreview
-                    latitude={Number(detailQuery.data.event.center_latitude)}
-                    longitude={Number(detailQuery.data.event.center_longitude)}
-                    radiusMeters={Number(detailQuery.data.event.radius_meters)}
-                  />
-                </div>
-              )}
-
-              {detailQuery.data.event.instructions?.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Instructions
-                  </p>
-                  <ol className="space-y-2">
-                    {[...detailQuery.data.event.instructions]
-                      .sort((a, b) => a.sort_order - b.sort_order)
-                      .map((step, index) => (
-                        <li key={step.id} className="flex items-center gap-3 text-sm">
-                          <span className="w-5 text-center text-xs font-semibold text-muted-foreground">
-                            {index + 1}
-                          </span>
-                          {step.icon_url ? (
-                            <img src={step.icon_url} alt="" className="h-8 w-8 rounded-md border object-cover" />
-                          ) : (
-                            <span className="h-8 w-8 rounded-md border bg-muted" />
-                          )}
-                          <span>{step.text}</span>
-                        </li>
-                      ))}
-                  </ol>
-                </div>
-              )}
-
-              {detailQuery.data.event.rules && (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Rules
-                  </p>
-                  {/* Markdown source, shown as typed (the app renders it). */}
-                  <div className="whitespace-pre-wrap rounded-md border p-3 font-mono text-sm">
-                    {detailQuery.data.event.rules}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                  Leaderboard
-                </p>
+              <TabsContent value="leaderboard" className="mt-4">
                 <Card>
                   <CardContent className="p-0">
                     <Table>
                       <TableHeader>
                         <TableRow>
+                          <TableHead className="w-12">#</TableHead>
                           <TableHead>User</TableHead>
+                          <TableHead className="text-right">Points</TableHead>
                           <TableHead className="text-right">Wins</TableHead>
                           <TableHead className="text-right">Losses</TableHead>
                           <TableHead className="text-right">Ties</TableHead>
-                          <TableHead className="text-right">Points</TableHead>
                           <TableHead className="text-right">Played</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {sortedLedger.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                            <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                               No participants yet.
                             </TableCell>
                           </TableRow>
                         ) : (
-                          sortedLedger.map((entry) => (
+                          sortedLedger.map((entry, index) => (
                             <TableRow key={entry.id}>
+                              <TableCell className="font-semibold text-muted-foreground tabular-nums">{index + 1}</TableCell>
                               <TableCell>
                                 <div className="flex items-center gap-2">
                                   <Avatar className="h-7 w-7">
@@ -1172,10 +1012,10 @@ const LocationChallenges = () => {
                                   <span className="text-sm font-medium">@{entry.user.username}</span>
                                 </div>
                               </TableCell>
+                              <TableCell className="text-right font-semibold tabular-nums">{entry.points.toLocaleString()}</TableCell>
                               <TableCell className="text-right">{entry.wins}</TableCell>
                               <TableCell className="text-right">{entry.losses}</TableCell>
                               <TableCell className="text-right">{entry.ties}</TableCell>
-                              <TableCell className="text-right font-semibold">{entry.points}</TableCell>
                               <TableCell className="text-right">{entry.challenges_count}</TableCell>
                             </TableRow>
                           ))
@@ -1189,8 +1029,187 @@ const LocationChallenges = () => {
                     </div>
                   </CardFooter>
                 </Card>
-              </div>
-            </div>
+              </TabsContent>
+
+              <TabsContent value="details" className="mt-4">
+                <div className="space-y-6">
+                  {detailQuery.data.event.description && (
+                    <p className="text-sm text-muted-foreground">{detailQuery.data.event.description}</p>
+                  )}
+                  {detailQuery.data.event.banner_url && (
+                    <img
+                      src={detailQuery.data.event.banner_url}
+                      alt="Banner"
+                      className="h-36 w-full rounded-md border object-cover"
+                    />
+                  )}
+                  {detailQuery.data.event.image_url && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Cover image
+                      </p>
+                      <img
+                        src={detailQuery.data.event.image_url}
+                        alt="Cover"
+                        className="h-32 w-48 rounded-md border object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    <span>Location: <strong className="text-foreground">{detailQuery.data.event.location}</strong></span>
+                    {detailQuery.data.event.tag && (
+                      <>
+                        <span>·</span>
+                        <span>Tag: <strong className="text-foreground font-mono">{detailQuery.data.event.tag}</strong></span>
+                      </>
+                    )}
+                    {detailQuery.data.event.theme_color && (
+                      <>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1">
+                          Color:
+                          <span
+                            className="inline-block h-3 w-3 rounded-full border"
+                            style={{ backgroundColor: detailQuery.data.event.theme_color }}
+                          />
+                          <strong className="text-foreground font-mono">{detailQuery.data.event.theme_color}</strong>
+                        </span>
+                      </>
+                    )}
+                    <span>·</span>
+                    <span>
+                      Window: <strong className="text-foreground">
+                        {formatDateTime(detailQuery.data.event.starts_at)} &rarr; {formatDateTime(detailQuery.data.event.ends_at)}
+                      </strong>
+                    </span>
+                    {detailQuery.data.event.ended_at && (
+                      <>
+                        <span>·</span>
+                        <span>Ended: <strong className="text-foreground">{formatDateTime(detailQuery.data.event.ended_at)}</strong></span>
+                      </>
+                    )}
+                    {detailQuery.data.event.created_by_username && (
+                      <>
+                        <span>·</span>
+                        <span>Created by: <strong className="text-foreground">@{detailQuery.data.event.created_by_username}</strong></span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Prizes · {detailQuery.data.event.total_prize?.display}
+                      </p>
+                      {(detailQuery.data.event.category_prizes ?? []).map((p) => (
+                        <p key={p.category}>
+                          {p.category}: <strong>${p.amount.toLocaleString()}</strong>
+                        </p>
+                      ))}
+                      <p className="text-muted-foreground">
+                        {detailQuery.data.event.participants_count ?? 0} artist(s) joined
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      {detailQuery.data.event.sponsor_name && (
+                        <div className="flex items-center gap-2">
+                          {detailQuery.data.event.sponsor_icon_url && (
+                            <img src={detailQuery.data.event.sponsor_icon_url} alt="" className="h-8 w-8 rounded-md border object-cover" />
+                          )}
+                          <span>Sponsor: <strong>{detailQuery.data.event.sponsor_name}</strong></span>
+                        </div>
+                      )}
+                      {detailQuery.data.event.badge_name && (
+                        <div className="flex items-center gap-2">
+                          {detailQuery.data.event.badge_icon_url && (
+                            <img src={detailQuery.data.event.badge_icon_url} alt="" className="h-8 w-8 rounded-md border object-cover" />
+                          )}
+                          <span>Badge: <strong>{detailQuery.data.event.badge_name}</strong></span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {(detailQuery.data.event.area_shape === "rectangle" ||
+                    detailQuery.data.event.area_shape === "polygon") &&
+                    (detailQuery.data.event.area_points ?? []).length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Area · {detailQuery.data.event.area_shape === "rectangle" ? "Rectangle" : "Custom shape"}
+                        </p>
+                        <AreaShapePreview
+                          shape={detailQuery.data.event.area_shape}
+                          points={detailQuery.data.event.area_points ?? []}
+                        />
+                      </div>
+                    )}
+
+                  {(detailQuery.data.event.area_shape ?? "places") === "places" &&
+                    (detailQuery.data.event.places ?? []).length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Area · {detailQuery.data.event.places.map((p) => p.name).join(", ")}
+                      </p>
+                      <CompetitionPlacesPreview places={detailQuery.data.event.places} />
+                    </div>
+                  )}
+
+                  {["places", "circle", undefined].includes(detailQuery.data.event.area_shape) &&
+                    hasGeofence(detailQuery.data.event) && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Geofence · {formatRadius(Number(detailQuery.data.event.radius_meters))} radius
+                      </p>
+                      {detailQuery.data.event.address && (
+                        <p className="text-sm">{detailQuery.data.event.address}</p>
+                      )}
+                      <GeofencePreview
+                        latitude={Number(detailQuery.data.event.center_latitude)}
+                        longitude={Number(detailQuery.data.event.center_longitude)}
+                        radiusMeters={Number(detailQuery.data.event.radius_meters)}
+                      />
+                    </div>
+                  )}
+
+                  {detailQuery.data.event.instructions?.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Instructions
+                      </p>
+                      <ol className="space-y-2">
+                        {[...detailQuery.data.event.instructions]
+                          .sort((a, b) => a.sort_order - b.sort_order)
+                          .map((step, index) => (
+                            <li key={step.id} className="flex items-center gap-3 text-sm">
+                              <span className="w-5 text-center text-xs font-semibold text-muted-foreground">
+                                {index + 1}
+                              </span>
+                              {step.icon_url ? (
+                                <img src={step.icon_url} alt="" className="h-8 w-8 rounded-md border object-cover" />
+                              ) : (
+                                <span className="h-8 w-8 rounded-md border bg-muted" />
+                              )}
+                              <span>{step.text}</span>
+                            </li>
+                          ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  {detailQuery.data.event.rules && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Rules
+                      </p>
+                      {/* Markdown source, shown as typed (the app renders it). */}
+                      <div className="whitespace-pre-wrap rounded-md border p-3 font-mono text-sm">
+                        {detailQuery.data.event.rules}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </TabsContent>
+            </Tabs>
           )}
         </DialogContent>
       </Dialog>
