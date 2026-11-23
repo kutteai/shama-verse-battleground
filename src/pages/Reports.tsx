@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import NotAvailablePanel from "@/components/shared/NotAvailablePanel";
-import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
+import ModerationActions, { ModerationBadges } from "@/components/shared/ModerationActions";
 import { Search, Flag, AlertOctagon, FileWarning, User, MessageSquare, Music, Play } from "lucide-react";
 import { toast } from "sonner";
 
@@ -171,6 +171,8 @@ const Reports = () => {
   };
 
   const reports = reportsQuery.data ?? [];
+  // Latest copy of the open report, so moderation changes show in the dialog.
+  const shownReport = selectedReport ? reports.find((r) => r.id === selectedReport.id) : undefined;
   const pendingCount = reports.filter((r) => r.status === REPORT_STATUS.PENDING).length;
 
   const exportLogsAsJSON = () => {
@@ -298,8 +300,9 @@ const Reports = () => {
                                 <span className="text-sm">@{report.reporter.username}</span>
                               </div>
                             </TableCell>
-                            <TableCell className="max-w-[160px]">
+                            <TableCell className="max-w-[200px]">
                               <span className="text-sm truncate block">{report.target_label}</span>
+                              <ModerationBadges flags={report.target_moderation} />
                             </TableCell>
                             <TableCell>
                               <Badge variant="outline" className="text-xs capitalize">
@@ -324,11 +327,12 @@ const Reports = () => {
                                 >
                                   Review
                                 </Button>
-                                {report.report_type === "video" && (
-                                  <DeleteVideoButton
-                                    videoId={report.target_id}
+                                {(report.report_type === "video" || report.report_type === "challenge") && (
+                                  <ModerationActions
+                                    target={report.report_type}
+                                    id={report.target_id}
                                     title={report.target_label}
-                                    display="icon"
+                                    flags={report.target_moderation}
                                   />
                                 )}
                               </div>
@@ -457,6 +461,9 @@ const Reports = () => {
                 <div className="col-span-2">
                   <span className="text-muted-foreground">Target:</span>
                   <span className="ml-2">{selectedReport.target_label}</span>
+                  <span className="ml-2">
+                    <ModerationBadges flags={shownReport?.target_moderation ?? selectedReport.target_moderation} />
+                  </span>
                 </div>
               </div>
               {selectedReport.description && (
@@ -487,11 +494,14 @@ const Reports = () => {
               </div>
             </div>
             <DialogFooter className="gap-2 sm:gap-0">
-              {selectedReport.report_type === "video" && (
+              {(selectedReport.report_type === "video" || selectedReport.report_type === "challenge") && (
                 <div className="sm:mr-auto">
-                  <DeleteVideoButton
-                    videoId={selectedReport.target_id}
+                  <ModerationActions
+                    target={selectedReport.report_type}
+                    id={selectedReport.target_id}
                     title={selectedReport.target_label}
+                    flags={shownReport?.target_moderation ?? selectedReport.target_moderation}
+                    display="button"
                     onDeleted={() => {
                       setReportDetailsOpen(false);
                       setActionStatus("");

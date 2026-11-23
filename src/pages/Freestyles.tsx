@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
+import ModerationActions, { ModerationBadges } from "@/components/shared/ModerationActions";
 import {
   Dialog,
   DialogContent,
@@ -93,7 +93,10 @@ const VideoCard = ({
       </div>
 
       <CardHeader className="pb-2">
-        <CardTitle className="text-base line-clamp-1">{video.title || "Untitled"}</CardTitle>
+        <div className="flex items-center gap-2">
+          <CardTitle className="text-base line-clamp-1">{video.title || "Untitled"}</CardTitle>
+          <ModerationBadges flags={video} />
+        </div>
         <div className="flex items-center gap-2">
           <Avatar className="h-6 w-6">
             <AvatarImage src={video.user.profile_pic ?? undefined} />
@@ -131,7 +134,7 @@ const VideoCard = ({
           {formatDate(video.created_at)}
         </div>
         <div className="flex items-center gap-1">
-          <DeleteVideoButton videoId={video.id} title={video.title} />
+          <ModerationActions target="video" id={video.id} title={video.title} flags={video} />
           <Button variant="ghost" size="sm" onClick={onViewDetails}>
             Details
           </Button>
@@ -161,6 +164,8 @@ const Freestyles = () => {
   };
 
   const results = freestylesQuery.data?.results ?? [];
+  // Read the open video from the latest results so moderation changes show.
+  const shownVideo = (selectedVideo && results.find((v) => v.id === selectedVideo.id)) || selectedVideo;
   const topByViews = [...results].sort((a, b) => b.views_count - a.views_count).slice(0, 5);
 
   return (
@@ -263,7 +268,7 @@ const Freestyles = () => {
                             <div className="text-sm text-muted-foreground">by {item.user.username}</div>
                             <div className="text-sm">{item.views_count.toLocaleString()} views</div>
                           </div>
-                          <DeleteVideoButton videoId={item.id} title={item.title} display="icon" />
+                          <ModerationActions target="video" id={item.id} title={item.title} flags={item} />
                         </div>
                       ))}
                     </div>
@@ -307,23 +312,23 @@ const Freestyles = () => {
       <Dialog open={detailsOpen} onOpenChange={(open) => { setDetailsOpen(open); }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{selectedVideo?.title || "Untitled"}</DialogTitle>
+            <DialogTitle>{shownVideo?.title || "Untitled"}</DialogTitle>
             <DialogDescription>
-              Uploaded by @{selectedVideo?.user.username} · {selectedVideo ? formatDate(selectedVideo.created_at) : ""}
+              Uploaded by @{shownVideo?.user.username} · {shownVideo ? formatDate(shownVideo.created_at) : ""}
             </DialogDescription>
           </DialogHeader>
 
-          {selectedVideo && (
+          {shownVideo && (
             <div className="space-y-4">
               <div className="aspect-video rounded-md overflow-hidden bg-black">
-                {selectedVideo.video_url ? (
+                {shownVideo.video_url ? (
                   <video
-                    key={selectedVideo.id}
-                    src={selectedVideo.video_url}
+                    key={shownVideo.id}
+                    src={shownVideo.video_url}
                     className="w-full h-full object-contain"
                     controls
                     autoPlay
-                    poster={selectedVideo.thumbnail_url ?? undefined}
+                    poster={shownVideo.thumbnail_url ?? undefined}
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-muted">
@@ -335,23 +340,23 @@ const Freestyles = () => {
 
               <div className="flex items-center gap-3">
                 <Avatar>
-                  <AvatarImage src={selectedVideo.user.profile_pic ?? undefined} />
-                  <AvatarFallback>{selectedVideo.user.username.charAt(0).toUpperCase()}</AvatarFallback>
+                  <AvatarImage src={shownVideo.user.profile_pic ?? undefined} />
+                  <AvatarFallback>{shownVideo.user.username.charAt(0).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div>
-                  <div className="font-medium">{selectedVideo.user.username}</div>
-                  {selectedVideo.user.talent && (
-                    <div className="text-sm text-muted-foreground">{selectedVideo.user.talent}</div>
+                  <div className="font-medium">{shownVideo.user.username}</div>
+                  {shownVideo.user.talent && (
+                    <div className="text-sm text-muted-foreground">{shownVideo.user.talent}</div>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-4 gap-3">
                 {[
-                  { icon: <Eye size={20} />, val: selectedVideo.views_count, label: "Views" },
-                  { icon: <Heart size={20} />, val: selectedVideo.likes_count, label: "Likes" },
-                  { icon: <Share2 size={20} />, val: selectedVideo.share_count, label: "Shares" },
-                  { icon: <Bookmark size={20} />, val: selectedVideo.favorite_count, label: "Saves" },
+                  { icon: <Eye size={20} />, val: shownVideo.views_count, label: "Views" },
+                  { icon: <Heart size={20} />, val: shownVideo.likes_count, label: "Likes" },
+                  { icon: <Share2 size={20} />, val: shownVideo.share_count, label: "Shares" },
+                  { icon: <Bookmark size={20} />, val: shownVideo.favorite_count, label: "Saves" },
                 ].map(({ icon, val, label }) => (
                   <div key={label} className="flex flex-col gap-1 items-center justify-center p-3 border rounded-md">
                     <span className="text-muted-foreground">{icon}</span>
@@ -361,10 +366,14 @@ const Freestyles = () => {
                 ))}
               </div>
 
-              <div className="flex justify-end border-t pt-3">
-                <DeleteVideoButton
-                  videoId={selectedVideo.id}
-                  title={selectedVideo.title}
+              <div className="flex items-center justify-between border-t pt-3">
+                <ModerationBadges flags={shownVideo} />
+                <ModerationActions
+                  target="video"
+                  id={shownVideo.id}
+                  title={shownVideo.title}
+                  flags={shownVideo}
+                  display="button"
                   onDeleted={() => {
                     setDetailsOpen(false);
                     setSelectedVideo(null);

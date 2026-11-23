@@ -35,6 +35,8 @@ export interface AdminReport {
   target_video_url: string | null
   target_thumbnail_url: string | null
   target_profile_pic: string | null
+  // Admin moderation state of the reported video/challenge; null for users and comments
+  target_moderation: { is_paused_by_admin: boolean; is_banned_by_admin: boolean } | null
   reason: string
   description: string
   status: ReportStatusValue

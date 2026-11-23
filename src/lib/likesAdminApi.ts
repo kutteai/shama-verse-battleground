@@ -16,6 +16,8 @@ export interface TopLikedVideo {
   share_count: number
   favorite_count: number
   created_at: string
+  is_paused_by_admin: boolean
+  is_banned_by_admin: boolean
 }
 
 export interface LikesTrendPoint {

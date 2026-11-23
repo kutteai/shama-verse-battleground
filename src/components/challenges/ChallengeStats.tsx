@@ -34,7 +34,7 @@ const ChallengeStats = ({ challenges, totalCount }: ChallengeStatsProps) => {
         </Card>
         <Card>
           <CardHeader className="py-4">
-            <CardTitle className="text-base">Paused by Admin</CardTitle>
+            <CardTitle className="text-base">Temporarily Banned</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
             <div className="text-4xl font-bold text-yellow-600">{paused}</div>

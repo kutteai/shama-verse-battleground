@@ -19,6 +19,8 @@ export interface AdminFreestyleVideo {
   created_at: string
   video_url: string | null
   thumbnail_url: string | null
+  is_paused_by_admin: boolean
+  is_banned_by_admin: boolean
 }
 
 export interface PaginatedResponse<T> {

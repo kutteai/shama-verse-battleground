@@ -17,6 +17,8 @@ export interface AdminChallengeVideo {
   comments_count: number
   vote_count: number
   created_at: string
+  is_paused_by_admin: boolean
+  is_banned_by_admin: boolean
 }
 
 export interface AdminChallengeDetail {

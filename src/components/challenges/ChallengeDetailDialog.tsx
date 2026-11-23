@@ -15,7 +15,7 @@ import { Eye, Heart, Share2, Bookmark, MessageSquare, Trophy, Play, Music } from
 import { getChallengeDetail, type AdminChallengeVideo, type AdminChallengeUser } from "@/lib/challengesAdminApi";
 import { queryKeys } from "@/lib/queryKeys";
 import { CHALLENGE_STATUS } from "@/lib/challengesAdminApi";
-import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
+import ModerationActions, { ModerationBadges } from "@/components/shared/ModerationActions";
 
 interface ChallengeDetailDialogProps {
   challengeId: string | null
@@ -43,10 +43,13 @@ const VideoPlayer = ({ video, player }: { video: AdminChallengeVideo | null; pla
         </Avatar>
         <span className="font-medium text-sm">@{player.username}</span>
         {video && (
-          <div className="ml-auto">
-            <DeleteVideoButton
-              videoId={video.id}
+          <div className="ml-auto flex items-center gap-1">
+            <ModerationBadges flags={video} />
+            <ModerationActions
+              target="video"
+              id={video.id}
               title={`@${player.username}'s challenge video`}
+              flags={video}
               isChallengeVideo
             />
           </div>
@@ -139,6 +142,18 @@ const ChallengeDetailDialog = ({ challengeId, open, onOpenChange }: ChallengeDet
           {d?.description && (
             <DialogDescription>{d.description}</DialogDescription>
           )}
+          {d && (
+            <div className="pt-2">
+              <ModerationActions
+                target="challenge"
+                id={d.id}
+                title={d.title}
+                flags={d}
+                display="button"
+                onDeleted={() => onOpenChange(false)}
+              />
+            </div>
+          )}
         </DialogHeader>
 
         {detailQuery.isLoading && (
@@ -155,8 +170,7 @@ const ChallengeDetailDialog = ({ challengeId, open, onOpenChange }: ChallengeDet
               <span>Type: <strong className="text-foreground">{d.challenge_type_display}</strong></span>
               <span>·</span>
               <span>Status: <strong className="text-foreground">{d.status_display}</strong></span>
-              {d.is_paused_by_admin && <Badge variant="outline" className="text-orange-500 border-orange-400">Paused</Badge>}
-              {d.is_banned_by_admin && <Badge variant="destructive">Banned</Badge>}
+              <ModerationBadges flags={d} />
               {d.started_at && (
                 <>
                   <span>·</span>

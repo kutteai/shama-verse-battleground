@@ -4,7 +4,7 @@ import { Heart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { TopLikedVideo } from "@/lib/likesAdminApi";
-import DeleteVideoButton from "@/components/shared/DeleteVideoButton";
+import ModerationActions, { ModerationBadges } from "@/components/shared/ModerationActions";
 
 interface TopLikedContentProps {
   videos: TopLikedVideo[];
@@ -35,6 +35,7 @@ const TopLikedContent = ({ videos }: TopLikedContentProps) => {
                 </Avatar>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{video.title}</p>
+                  <ModerationBadges flags={video} />
                   <p className="text-xs text-muted-foreground">@{video.user.username}</p>
                 </div>
                 <Badge className="bg-red-100 text-red-800 hover:bg-red-200 border-red-200 flex items-center">
@@ -46,7 +47,7 @@ const TopLikedContent = ({ videos }: TopLikedContentProps) => {
                   <p className="text-sm font-medium">{video.views_count.toLocaleString()}</p>
                 </div>
                 {video.user.talent && <Badge variant="outline">{video.user.talent}</Badge>}
-                <DeleteVideoButton videoId={video.id} title={video.title} display="icon" />
+                <ModerationActions target="video" id={video.id} title={video.title} flags={video} />
               </div>
             ))}
           </div>
