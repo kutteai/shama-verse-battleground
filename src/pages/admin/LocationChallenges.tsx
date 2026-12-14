@@ -82,6 +82,13 @@ import InstructionsEditor, { type InstructionDraft } from "@/components/location
 import CompetitionPlacesPicker, {
   CompetitionPlacesPreview,
 } from "@/components/location/CompetitionPlacesPicker";
+import StagesEditor, {
+  stageDraftsFromEvent,
+  stagesPayload,
+  toLocalInput,
+  type StageDraft,
+} from "@/components/location/StagesEditor";
+import StagesPanel from "@/components/location/StagesPanel";
 import CompetitionFields, {
   EMPTY_COMPETITION_DETAILS,
   type CompetitionDetails,
@@ -132,6 +139,7 @@ const EMPTY_FORM = {
   areaShape: "places" as AreaShape,
   areaPoints: [] as AreaPoint[],
   competition: EMPTY_COMPETITION_DETAILS as CompetitionDetails,
+  stages: [] as StageDraft[],
 };
 
 const AREA_SHAPES: { value: AreaShape; label: string; hint: string }[] = [
@@ -344,6 +352,7 @@ const LocationChallenges = () => {
           (ev.category_prizes ?? []).map((p) => [p.category, String(p.amount)])
         ) as CompetitionDetails["prizes"],
       },
+      stages: stageDraftsFromEvent(ev.stages),
     });
     setDialogOpen(true);
   };
@@ -432,6 +441,19 @@ const LocationChallenges = () => {
       return;
     }
     const isCircle = areaShape === "circle";
+    const stages = stagesPayload(form.stages);
+    if (typeof stages === "string") {
+      toast.error(stages);
+      return;
+    }
+    const outside = stages.find(
+      (st) =>
+        new Date(st.starts_at) < new Date(startsAtIso) || new Date(st.ends_at) > new Date(endsAtIso)
+    );
+    if (outside) {
+      toast.error(`${outside.name}: stages must fall inside the competition dates.`);
+      return;
+    }
 
     const payload: LocationChallengeEventPayload = {
       // Blank uses the first place's name (or the circle's address).
@@ -469,6 +491,7 @@ const LocationChallenges = () => {
         icon_url: i.iconUrl || null,
         sort_order: index,
       })),
+      stages,
     };
 
     if (editingEvent) {
@@ -898,6 +921,12 @@ const LocationChallenges = () => {
                 onChange={(v) => setForm({ ...form, endsAt: v })}
               />
             </div>
+            <StagesEditor
+              value={form.stages}
+              onChange={(stages) => setForm((f) => ({ ...f, stages }))}
+              competitionStart={toLocalInput(combineDatePart(form.startsAt))}
+              competitionEnd={toLocalInput(combineDatePart(form.endsAt))}
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
@@ -974,6 +1003,9 @@ const LocationChallenges = () => {
             <Tabs defaultValue="leaderboard">
               <TabsList>
                 <TabsTrigger value="leaderboard">Leaderboard</TabsTrigger>
+                {(detailQuery.data.event.stages ?? []).length > 0 && (
+                  <TabsTrigger value="stages">Stages &amp; winners</TabsTrigger>
+                )}
                 <TabsTrigger value="details">Details</TabsTrigger>
               </TabsList>
 
@@ -1030,6 +1062,12 @@ const LocationChallenges = () => {
                   </CardFooter>
                 </Card>
               </TabsContent>
+
+              {(detailQuery.data.event.stages ?? []).length > 0 && (
+                <TabsContent value="stages" className="mt-4">
+                  <StagesPanel event={detailQuery.data.event} ledger={detailQuery.data.ledger_entries} />
+                </TabsContent>
+              )}
 
               <TabsContent value="details" className="mt-4">
                 <div className="space-y-6">

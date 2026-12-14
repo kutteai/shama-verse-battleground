@@ -47,6 +47,55 @@ export interface AreaPoint {
   lng: number
 }
 
+export type StageEntry = "all_joined" | "qualified"
+export type StageChallengeCreation = "artists" | "system"
+export type StageRanking = "pair_votes" | "artist_votes" | "artist_wins"
+export type StageResultsMode = "admin" | "automatic"
+export type StageStatus = "upcoming" | "open" | "results_pending" | "results_confirmed"
+
+/** The rules of one stage, as the admin sets them. */
+export interface CompetitionStageRules {
+  name: string
+  starts_at: string
+  ends_at: string
+  entry: StageEntry
+  challenge_creation: StageChallengeCreation
+  /** Open (pending, accepted, running) challenges per artist at once; null = no limit. */
+  max_active_challenges: number | null
+  /** Challenges per artist in the stage (declined/expired/cancelled don't count); null = no limit. */
+  max_challenges: number | null
+  ranking: StageRanking
+  /** Pairs (pair ranking) or artists that move on, per category. Ignored on the last stage. */
+  advance_count: number
+  requires_verification: boolean
+  verification_hours: number
+  results_mode: StageResultsMode
+}
+
+export interface CompetitionStage extends CompetitionStageRules {
+  id: string
+  order: number
+  status: StageStatus
+  is_last: boolean
+  results_confirmed_at: string | null
+}
+
+/** Sent on create/update: stages with an id are updated, new ones created, missing ones removed. */
+export type CompetitionStagePayload = CompetitionStageRules & { id?: string }
+
+export type WinnerDecision = "results" | "single_challenge" | "walkover" | "admin"
+
+export interface CategoryWinner {
+  category: string
+  user_id: number
+  username: string
+  profile_pic: string | null
+  amount: number
+  decision: WinnerDecision
+  note: string
+  created_at: string
+}
+
 export interface LocationChallengeEvent {
   id: string
   location: string
@@ -75,6 +124,9 @@ export interface LocationChallengeEvent {
   badge_icon_url: string | null
   places: CompetitionPlace[]
   category_prizes: CategoryPrize[]
+  /** Rounds in order; [] when the competition has none. */
+  stages: CompetitionStage[]
+  winners: CategoryWinner[]
   /** Sum of the category prizes. */
   total_prize: Money
   /** Artists currently joined. */
@@ -159,6 +211,8 @@ export interface LocationChallengeEventPayload {
   category_prizes?: CategoryPrize[]
   /** Replaces the event's whole instruction list when sent. */
   instructions?: LocationChallengeInstructionPayload[]
+  /** Replaces the stage list when sent (see CompetitionStagePayload). */
+  stages?: CompetitionStagePayload[]
   tag?: string
   title: string
   description?: string
@@ -237,4 +291,101 @@ export function uploadEventImage(file: File, kind: EventImageKind): Promise<stri
     `/api/v1/location-challenges/admin/uploads/`,
     { method: "POST", body }
   ).then((data) => data.file_url)
+}
+
+// --------------------------------------------------------------------------
+// Stages: results, confirmation, ID checks, winners
+// --------------------------------------------------------------------------
+
+export type QualifierStatus =
+  | "pending_verification"
+  | "verified"
+  | "failed"
+  | "missed_deadline"
+  | "dropped"
+  | "reserve"
+
+export interface StageQualifier {
+  id: string
+  user: LocationChallengeAdminUser | null
+  /** Artists with the same group (one challenge's pair) qualify and drop out together. */
+  group: string
+  rank: number
+  score: number
+  engagement: number
+  challenge_id: string | null
+  /** Wins the category once verified (last stage, or the only challenge in it). */
+  direct_winner: boolean
+  status: QualifierStatus
+  verification_deadline: string | null
+  checked_at: string | null
+  checked_by: string | null
+  failure_reason: string
+}
+
+export interface ProvisionalGroup {
+  rank: number
+  members: (LocationChallengeAdminUser & { votes: number })[]
+  score: number
+  wins: number
+  engagement: number
+  challenge_id: string | null
+  /** Still tied after engagement: the order shown is a random drawing (not yet recorded). */
+  tied_draw: boolean
+}
+
+export interface StageDrawRecord {
+  tied_groups: { group: string; members: number[] }[]
+  seed: string
+  created_at: string
+}
+
+export interface StageCategoryResults {
+  category: string
+  qualifiers: StageQualifier[]
+  winner: CategoryWinner | null
+  provisional?: ProvisionalGroup[]
+  draws?: StageDrawRecord[]
+}
+
+export interface StageResults {
+  stage: CompetitionStage
+  /** True once the stage has ended and every challenge in it has finished. */
+  ready: boolean
+  open_challenges: number
+  categories: StageCategoryResults[]
+}
+
+const ADMIN_BASE = "/api/v1/location-challenges/admin"
+
+export function getStageResults(eventId: string, stageId: string): Promise<StageResults> {
+  return apiRequest<StageResults>(`${ADMIN_BASE}/events/${eventId}/stages/${stageId}/results/`)
+}
+
+export function confirmStageResults(eventId: string, stageId: string): Promise<StageResults> {
+  return apiRequest<StageResults>(`${ADMIN_BASE}/events/${eventId}/stages/${stageId}/confirm/`, {
+    method: "POST",
+  })
+}
+
+/** Records a live ID check. Never upload or store a copy of the ID. */
+export function verifyQualifier(
+  qualifierId: string,
+  passed: boolean,
+  reason = ""
+): Promise<StageResults> {
+  return apiRequest<StageResults>(`${ADMIN_BASE}/qualifiers/${qualifierId}/verify/`, {
+    method: "POST",
+    body: JSON.stringify({ passed, reason }),
+  })
+}
+
+export function setCategoryWinner(
+  eventId: string,
+  data: { category: string; user_id: number; note?: string }
+): Promise<CategoryWinner> {
+  return apiRequest<CategoryWinner>(`${ADMIN_BASE}/events/${eventId}/winners/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
 }
